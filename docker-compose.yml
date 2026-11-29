@@ -1,0 +1,7 @@
+# Start the app with one command:   docker compose up --build
+# Then open http://localhost:8080   (use Microsoft Edge or Google Chrome)
+services:
+  hakk-bol:
+    build: .
+    ports:
+      - "8080:80"
