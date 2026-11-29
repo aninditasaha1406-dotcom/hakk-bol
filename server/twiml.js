@@ -1,0 +1,105 @@
+import twilio from "twilio";
+import { createTextRenderer } from "../src/engine/render.js";
+import { LANG_BY_CODE } from "../src/engine/languages.js";
+
+const { VoiceResponse } = twilio.twiml;
+
+// Number of keypad digits accepted in each state (alongside speech). 0 = speech only.
+const DTMF_DIGITS = {
+  greeting: 1, // language menu: 1 Hindi, 2 English, 3 Kannada ...
+  scheme: 1, // 1 yes, 2 no
+  phoneConfirm: 1,
+  otpConfirm: 1,
+  askAddress: 1,
+  askCallback: 1,
+  switchConfirm: 1,
+  phone: 10,
+  otp: 4,
+  fixDigit: 1,
+};
+
+export const YESNO_STATES = new Set(["scheme", "phoneConfirm", "otpConfirm", "askAddress", "askCallback", "switchConfirm"]);
+
+// Words the speech recogniser should expect on yes/no questions (improves accuracy on a phone line).
+const YESNO_HINTS = {
+  hi: "हाँ, नहीं, सही, गलत",
+  en: "yes, no, correct, wrong",
+  kn: "ಹೌದು, ಇಲ್ಲ, ಸರಿ, ತಪ್ಪು",
+  te: "అవును, కాదు, సరే, తప్పు",
+  ta: "ஆம், இல்லை, சரி, தவறு",
+  mr: "हो, नाही, बरोबर, चूक",
+  bn: "হ্যাঁ, না, ঠিক, ভুল",
+  gu: "હા, ના, સાચું, ખોટું",
+  ml: "അതെ, ഇല്ല, ശരി, തെറ്റ്",
+  pa: "ਹਾਂ, ਨਹੀਂ, ਠੀਕ, ਗਲਤ",
+};
+
+export function createRenderer({ native, voices }) {
+  const render = createTextRenderer(native);
+  const code = (l) => (LANG_BY_CODE[l] ? l : "hi");
+
+  const say = (parent, line) => {
+    const r = render(line);
+    const lang = code(r.lang);
+    parent.say({ voice: voices[lang], language: LANG_BY_CODE[lang].tts }, r.text);
+  };
+
+  function hintsFor(state, lang) {
+    if (YESNO_STATES.has(state)) return YESNO_HINTS[lang] || "";
+    if (state === "greeting" || state === "schemeMenu") return Object.values(native.labels[lang] || {}).join(", ");
+    return "";
+  }
+
+  // Lines to speak, then listen for the caller (speech and, where it makes sense, keypad).
+  function listen({ lines, state, lang, extraLines = [] }) {
+    const l = code(lang);
+    const vr = new VoiceResponse();
+    const digits = DTMF_DIGITS[state] || 0;
+    const g = vr.gather({
+      input: digits ? "speech dtmf" : "speech",
+      action: "/voice/turn",
+      method: "POST",
+      timeout: 5,
+      speechTimeout: "auto",
+      language: LANG_BY_CODE[l].twilioStt,
+      actionOnEmptyResult: true,
+      hints: hintsFor(state, l),
+      ...(digits ? { numDigits: digits } : {}),
+    });
+    for (const line of [...lines, ...extraLines]) say(g, line);
+    return vr;
+  }
+
+  function hangup({ lines }) {
+    const vr = new VoiceResponse();
+    for (const l of lines) say(vr, l);
+    vr.hangup();
+    return vr;
+  }
+
+  // Speak the handoff line, then transfer the live call. The agent hears a private spoken summary first.
+  function transfer({ lines, helplineNumber, callerId, whisperUrl, afterDialUrl }) {
+    const vr = new VoiceResponse();
+    for (const l of lines) say(vr, l);
+    const dial = vr.dial({ ...(callerId ? { callerId } : {}), timeout: 25, action: afterDialUrl, method: "POST" });
+    dial.number({ url: whisperUrl, method: "POST" }, helplineNumber);
+    return vr;
+  }
+
+  // A short spoken notice, then hang up. key: "handoffBusy" | "systemError"
+  function notice({ key, lang }) {
+    const l = code(lang);
+    const vr = new VoiceResponse();
+    vr.say({ voice: voices[l], language: LANG_BY_CODE[l].tts }, native[key][l]);
+    vr.hangup();
+    return vr;
+  }
+
+  function whisper(text) {
+    const vr = new VoiceResponse();
+    vr.say({ language: "en-IN" }, text);
+    return vr;
+  }
+
+  return { render, listen, hangup, transfer, notice, whisper };
+}

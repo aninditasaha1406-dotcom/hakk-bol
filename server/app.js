@@ -1,0 +1,250 @@
+import express from "express";
+import twilio from "twilio";
+import { createSession } from "../src/engine/session.js";
+import { createRenderer, YESNO_STATES } from "./twiml.js";
+import { LANGUAGES, LANG_CODES } from "../src/engine/languages.js";
+
+const LANGS = LANG_CODES;
+const mask = (p) => (p ? `…${String(p).slice(-4)}` : "-"); // never log full phone numbers
+
+export function createApp({ config, prompts, native, mock, payment, otp, store, log = console }) {
+  const app = express();
+  app.use(express.urlencoded({ extended: false }));
+  const renderer = createRenderer({ native, voices: config.voices });
+  // Keypad language menu: each language keeps its own fixed key (1 Hindi, 2 English, 3 Kannada ...).
+  const phoneLangs = LANGUAGES.filter((l) => config.enabledLanguages.includes(l.code));
+  const LANG_BY_DIGIT = Object.fromEntries(phoneLangs.map((l) => [l.dtmf, l.code]));
+  const menuLines = () => phoneLangs.map((l) => ({ key: "pressLang", lang: l.code, vars: {}, text: "" }));
+  const calls = new Map(); // CallSid -> call state. In memory: use Redis if you run more than one server.
+
+  // ---------- security: only Twilio may call these routes ----------
+
+  function twilioAuth(req, res, next) {
+    if (config.twilio.skipValidation) return next();
+    if (!config.twilio.authToken) {
+      return res.status(503).type("text/plain").send("Server not configured: set TWILIO_AUTH_TOKEN (or SKIP_TWILIO_VALIDATION=true for local tests only).");
+    }
+    const proto = req.get("x-forwarded-proto") || req.protocol;
+    const base = config.publicUrl || `${proto}://${req.get("host")}`;
+    const ok = twilio.validateRequest(config.twilio.authToken, req.get("X-Twilio-Signature") || "", base + req.originalUrl, req.body || {});
+    if (!ok) return res.status(403).type("text/plain").send("Invalid Twilio signature");
+    next();
+  }
+
+  const sendXml = (res, vr) => res.type("text/xml").send(vr.toString());
+
+  // ---------- per-call state ----------
+
+  function newCall(sid, from) {
+    const callOtp = otp.newOtp();
+    const session = createSession({
+      prompts,
+      native,
+      // users is empty on purpose: the server looks people up through the payment adapter.
+      mock: { schemes: mock.schemes, users: [], csc: mock.csc, otp: callOtp, demoAnyNumber: false },
+    });
+    const call = { sid, from, session, lookup: null, lookupFailed: false, lookedUp: null, menuReplays: 0, startedAt: Date.now() };
+    calls.set(sid, call);
+    return call;
+  }
+
+  // Look the number up while the caller is still hearing "Sahi hai?", so there is no pause later.
+  function maybeLookup(call) {
+    const snap = call.session.snapshot();
+    if (snap.state !== "phoneConfirm" || !snap.phone || call.lookedUp === snap.phone) return;
+    const phone = snap.phone;
+    call.lookedUp = phone;
+    call.lookup = payment
+      .lookup(phone)
+      .then((user) => call.session.provideUser(phone, user))
+      .catch((err) => {
+        log.error(`[call ${call.sid.slice(-6)}] payment lookup failed: ${err.message}`);
+        call.lookupFailed = true;
+      });
+  }
+
+  // ---------- side effects from the engine ----------
+
+  async function recordHandoff(call, card) {
+    const record = {
+      at: new Date().toISOString(),
+      callSid: call.sid,
+      callerLast4: mask(call.from),
+      trigger: card.trigger,
+      scheme: card.scheme,
+      status: card.status,
+      reason: card.reason,
+      language: card.language,
+      transferred: Boolean(config.helplineNumber),
+    };
+    store.addHandoff(record);
+    if (config.helplineWebhook) {
+      try {
+        await fetch(config.helplineWebhook, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(record),
+          signal: AbortSignal.timeout(4000),
+        });
+      } catch (err) {
+        log.error(`[call ${call.sid.slice(-6)}] helpline webhook failed: ${err.message}`);
+      }
+    }
+  }
+
+  async function runEffects(call, result) {
+    for (const e of result.effects) {
+      if (e.type === "otpSent") {
+        const r = await otp.deliver(e.phone, e.otp);
+        log.info(`[call ${call.sid.slice(-6)}] OTP ${r.mode} ${r.delivered ? "sent" : "not sent"} to ${mask(e.phone)} ${r.reason || ""}`);
+      }
+      if (e.type === "saveCallback") store.addCallback({ ...e.request, callSid: call.sid, callerNumber: call.from });
+      if (e.type === "handoff" && result.card) await recordHandoff(call, result.card);
+    }
+  }
+
+  // ---------- turn the engine's answer into TwiML ----------
+
+  async function finish(res, call, result) {
+    await runEffects(call, result);
+    const snap = call.session.snapshot();
+    log.info(`[call ${call.sid.slice(-6)}] state=${snap.state} lang=${snap.lang || "?"} fails=${snap.attempts}`);
+
+    if (result.state === "handoff") {
+      const card = result.card || {};
+      const lang = snap.lang || "hi";
+      if (!config.helplineNumber) return sendXml(res, renderer.notice({ key: "handoffBusy", lang }));
+      const summary = `Hakk Bol caller. Scheme: ${card.scheme || "not identified"}. Status: ${card.status ? card.status.replace(/_/g, " ") : "not checked"}. Reason: ${card.reason}. Language: ${card.language}.`;
+      return sendXml(
+        res,
+        renderer.transfer({
+          lines: result.lines,
+          helplineNumber: config.helplineNumber,
+          callerId: config.twilio.phoneNumber || undefined,
+          whisperUrl: `/voice/whisper?${new URLSearchParams({ t: summary })}`,
+          afterDialUrl: `/voice/after-dial?lang=${lang}`,
+        })
+      );
+    }
+
+    if (result.done) return sendXml(res, renderer.hangup({ lines: result.lines }));
+
+    // While the language is still unknown, keep offering the keypad choice.
+    const extraLines = result.state === "greeting" && !snap.lang ? menuLines() : [];
+    return sendXml(res, renderer.listen({ lines: result.lines, state: result.state, lang: snap.lang || "hi", extraLines }));
+  }
+
+  // The caller hears "for <language>, press N" in each enabled language, in that language's own voice.
+  function languageMenu(res) {
+    return sendXml(res, renderer.listen({ lines: menuLines(), state: "greeting", lang: "hi" }));
+  }
+
+  function startCall(res, call) {
+    call.session.start();
+    return languageMenu(res);
+  }
+
+  function inputFromTwilio(body, state) {
+    const speech = (body.SpeechResult || "").trim();
+    const digits = (body.Digits || "").trim();
+    if (digits) {
+      if (YESNO_STATES.has(state)) return { text: digits === "1" ? "yes" : digits === "2" ? "no" : "", confidence: 1 };
+      return { text: digits, confidence: 1 };
+    }
+    if (!speech) return { silence: true };
+    const c = parseFloat(body.Confidence);
+    return { text: speech, confidence: Number.isFinite(c) ? c : 0.9 };
+  }
+
+  // ---------- routes ----------
+
+  app.get("/health", (_req, res) => res.json({ ok: true, activeCalls: calls.size }));
+
+  app.post("/voice/incoming", twilioAuth, (req, res) => {
+    const call = newCall(req.body.CallSid, req.body.From);
+    log.info(`[call ${call.sid.slice(-6)}] incoming from ${mask(call.from)}`);
+    startCall(res, call);
+  });
+
+  app.post("/voice/turn", twilioAuth, async (req, res) => {
+    let call = calls.get(req.body.CallSid);
+    if (!call) {
+      // The server restarted mid-call, so the conversation state is gone. Start again politely.
+      call = newCall(req.body.CallSid, req.body.From);
+      return startCall(res, call);
+    }
+
+    if (call.lookup) {
+      await call.lookup;
+      call.lookup = null;
+    }
+    if (call.lookupFailed) {
+      call.lookupFailed = false;
+      return finish(res, call, call.session.forceHandoff("Payment status system unavailable"));
+    }
+
+    const before = call.session.snapshot();
+    const digits = (req.body.Digits || "").trim();
+
+    // Language menu (the first thing a caller hears): a key press chooses the language.
+    if (before.state === "greeting" && !before.lang && digits) {
+      if (LANG_BY_DIGIT[digits]) {
+        call.session.setLang(LANG_BY_DIGIT[digits]);
+        const snap = call.session.snapshot();
+        return finish(res, call, { lines: call.session.currentPrompt(), state: snap.state, lang: snap.lang, card: null, effects: [], done: false });
+      }
+      // A key that is not on the menu (for example a language that is switched off).
+    }
+
+    // Nothing pressed or said at the language menu: play the menu again, then give up politely.
+    const spoke = (req.body.SpeechResult || "").trim();
+    if (before.state === "greeting" && !before.lang && !spoke) {
+      call.menuReplays++;
+      if (call.menuReplays >= 3) return finish(res, call, call.session.forceHandoff("No language chosen on the phone menu"));
+      return languageMenu(res);
+    }
+
+    const input = inputFromTwilio(req.body, before.state);
+    const result = call.session.handle({ ...input, recLang: before.lang || "hi" });
+    maybeLookup(call);
+    return finish(res, call, result);
+  });
+
+  // Plays a private spoken summary to the agent before the caller is connected.
+  app.post("/voice/whisper", twilioAuth, (req, res) => {
+    sendXml(res, renderer.whisper(String(req.query.t || "Hakk Bol caller.").slice(0, 400)));
+  });
+
+  // Runs when the transfer ends. If nobody answered, tell the caller and record it for a callback.
+  app.post("/voice/after-dial", twilioAuth, (req, res) => {
+    const status = req.body.DialCallStatus;
+    const lang = LANGS.includes(req.query.lang) ? req.query.lang : "hi";
+    if (status === "completed" || status === "answered") return sendXml(res, new twilio.twiml.VoiceResponse().hangup());
+    store.addHandoff({ at: new Date().toISOString(), event: "agent_unavailable", callSid: req.body.CallSid, dialStatus: status });
+    sendXml(res, renderer.notice({ key: "handoffBusy", lang }));
+  });
+
+  app.post("/voice/status", twilioAuth, (req, res) => {
+    if (["completed", "failed", "busy", "no-answer", "canceled"].includes(req.body.CallStatus)) calls.delete(req.body.CallSid);
+    res.sendStatus(204);
+  });
+
+  // Anything unexpected: apologise in the caller's language and end the call. Never leave silence.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, _next) => {
+    log.error(`[error] ${req.path}: ${err.message}`);
+    const call = calls.get(req.body?.CallSid);
+    const lang = call?.session.snapshot().lang || "hi";
+    sendXml(res, renderer.notice({ key: "systemError", lang }));
+  });
+
+  // Drop abandoned calls after 2 hours.
+  const sweep = setInterval(() => {
+    const cutoff = Date.now() - 2 * 3600_000;
+    for (const [sid, c] of calls) if (c.startedAt < cutoff) calls.delete(sid);
+  }, 10 * 60_000);
+  sweep.unref();
+
+  app.locals.calls = calls;
+  return app;
+}

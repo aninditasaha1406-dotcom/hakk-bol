@@ -1,0 +1,184 @@
+{
+  "meta": {
+    "hi": {
+      "name": "Hindi",
+      "tts": "hi-IN",
+      "stt": "hi-IN"
+    },
+    "kn": {
+      "name": "Kannada",
+      "tts": "kn-IN",
+      "stt": "kn-IN"
+    },
+    "te": {
+      "name": "Telugu",
+      "tts": "te-IN",
+      "stt": "te-IN"
+    }
+  },
+  "greeting": {
+    "hi": "Namaste, boliye, aapki kya madad karun?",
+    "kn": "Namaskara, heli, nimage hege sahaya madali?",
+    "te": "Namaste, cheppandi, meeku ela sahayam cheyyali?"
+  },
+  "schemeConfirm": {
+    "hi": "Aap {scheme} ki baat kar rahe hain?",
+    "kn": "Neevu {scheme} bagge mathadutiddira?",
+    "te": "Meeru {scheme} gurinchi adugutunnara?"
+  },
+  "schemeMenu": {
+    "hi": "Kaun si yojana? {a} ya {b}?",
+    "kn": "Yaava yojane? {a} athava {b}?",
+    "te": "Edi pathakam? {a} leda {b}?"
+  },
+  "askPhone": {
+    "hi": "Apna registered mobile number boliye.",
+    "kn": "Nimma registered mobile number heli.",
+    "te": "Mee registered mobile number cheppandi."
+  },
+  "confirmPhone": {
+    "hi": "Aapka number {digits}. Sahi hai?",
+    "kn": "Nimma number {digits}. Sari ideya?",
+    "te": "Mee number {digits}. Sariyena?"
+  },
+  "whichDigitWrong": {
+    "hi": "Kaun sa ank galat hai?",
+    "kn": "Yaava ankhe tappide?",
+    "te": "E anka tappu?"
+  },
+  "askOtp": {
+    "hi": "Aapke phone par 4 ank ka OTP gaya hai. Boliye.",
+    "kn": "Nimma phone ge 4 anka OTP bandide. Heli.",
+    "te": "Mee phone ki 4 anka OTP vachindi. Cheppandi."
+  },
+  "confirmOtp": {
+    "hi": "OTP {digits}. Sahi hai?",
+    "kn": "OTP {digits}. Sari ideya?",
+    "te": "OTP {digits}. Sariyena?"
+  },
+  "otpWrong": {
+    "hi": "OTP galat hai. Phir se boliye.",
+    "kn": "OTP tappide. Matte heli.",
+    "te": "OTP tappu. Malli cheppandi."
+  },
+  "notFound": {
+    "hi": "Is number par koi record nahi mila.",
+    "kn": "Ee number alli record sigalilla.",
+    "te": "Ee number meeda record dorakaledu."
+  },
+  "status_paid": {
+    "hi": "Khushkhabri. Aapki kisht {days} din pehle aapke khate mein aa chuki hai.",
+    "kn": "Kushi vishaya. Nimma kisthu {days} dinagala hinde nimma khateyalli jama aagide.",
+    "te": "Subhavartha. Mee kistu {days} rojula kritham mee khatalo padindi."
+  },
+  "status_processing": {
+    "hi": "Aapki kisht abhi process mein hai. 5 se 7 din mein aayegi.",
+    "kn": "Nimma kisthu ee ga process alli ide. 5 rinda 7 dinagalalli baruttade.",
+    "te": "Mee kistu ippudu process lo undi. 5 nundi 7 rojullo vastundi."
+  },
+  "status_returned_ekyc": {
+    "hi": "Aapki kisht {days} din pehle bheji gayi. Bank ne wapas kar di. Wajah: eKYC baaki hai.",
+    "kn": "Nimma kisthu {days} dinagala hinde kalisalaagittu. Bank vapas kalisitu. Karana: eKYC baaki ide.",
+    "te": "Mee kistu {days} rojula kritham pampabadindi. Bank venakki pampindi. Karanam: eKYC pending undi."
+  },
+  "status_returned_seeding": {
+    "hi": "Aapki kisht {days} din pehle bheji gayi. Bank ne wapas kar di. Wajah: khata Aadhaar se juda nahi hai.",
+    "kn": "Nimma kisthu {days} dinagala hinde kalisalaagittu. Bank vapas kalisitu. Karana: khate Aadhaar jothe link aagilla.",
+    "te": "Mee kistu {days} rojula kritham pampabadindi. Bank venakki pampindi. Karanam: khata Aadhaar tho link kaaledu."
+  },
+  "status_returned_mismatch": {
+    "hi": "Aapki kisht {days} din pehle bheji gayi. Bank ne wapas kar di. Wajah: Aadhaar mein naam alag hai.",
+    "kn": "Nimma kisthu {days} dinagala hinde kalisalaagittu. Bank vapas kalisitu. Karana: Aadhaar alli hesaru bere ide.",
+    "te": "Mee kistu {days} rojula kritham pampabadindi. Bank venakki pampindi. Karanam: Aadhaar lo peru vere ga undi."
+  },
+  "step_returned_ekyc": {
+    "hi": "Apna Aadhaar le kar nazdeeki CSC jaiye. Wahan eKYC ho jayega.",
+    "kn": "Nimma Aadhaar thondu hattira CSC ge hogi. Alli eKYC aaguttade.",
+    "te": "Mee Aadhaar tho daggara CSC ki vellandi. Akkada eKYC avutundi."
+  },
+  "step_returned_seeding": {
+    "hi": "Apni passbook aur Aadhaar le kar bank jaiye. Bank khata Aadhaar se jod dega.",
+    "kn": "Passbook mattu Aadhaar thondu bank ge hogi. Bank khate Aadhaar jothe link maduttade.",
+    "te": "Passbook mariyu Aadhaar tho bank ki vellandi. Bank khatanu Aadhaar tho link chestundi."
+  },
+  "step_returned_mismatch": {
+    "hi": "Aadhaar aur bank passbook le kar CSC jaiye. Naam theek karwana hoga.",
+    "kn": "Aadhaar mattu passbook thondu CSC ge hogi. Hesaru sari madisabeku.",
+    "te": "Aadhaar mariyu passbook tho CSC ki vellandi. Peru sari cheyinchali."
+  },
+  "step_none": {
+    "hi": "Aapko kuch karne ki zaroorat nahi hai.",
+    "kn": "Nimage yaavude kelasa illa.",
+    "te": "Meeru emi cheyyalsina avasaram ledu."
+  },
+  "askAddress": {
+    "hi": "Pata aur samay bataun?",
+    "kn": "Vilasa mattu samaya heli?",
+    "te": "Address mariyu samayam cheppana?"
+  },
+  "address": {
+    "hi": "Nazdeeki CSC: {name}, {place}. Samay: subah 9 se shaam 5.",
+    "kn": "Hattira CSC: {name}, {place}. Samaya: beligge 9 rinda sanje 5.",
+    "te": "Daggara CSC: {name}, {place}. Samayam: udayam 9 nundi sayantram 5."
+  },
+  "askCallback": {
+    "hi": "Paisa aane par main phone karun?",
+    "kn": "Hana bandaga naanu phone madali?",
+    "te": "Dabbulu vachinappudu nenu phone cheyyana?"
+  },
+  "callbackSaved": {
+    "hi": "Theek hai. Paisa aate hi main phone karunga. Dhanyavad.",
+    "kn": "Sari. Haana bandaga phone maduttene. Dhanyavadagalu.",
+    "te": "Sare. Dabbulu rager phone chestanu. Dhanyavadalu."
+  },
+  "goodbye": {
+    "hi": "Dhanyavad. Zaroorat ho to phir boliye.",
+    "kn": "Dhanyavadagalu. Beku andare matte heli.",
+    "te": "Dhanyavadalu. Avasaram aite malli cheppandi."
+  },
+  "noise": {
+    "hi": "Awaaz saaf nahi aayi, phir se boliye.",
+    "kn": "Dhwani spashta illa, matte heli.",
+    "te": "Sound clear ga ledu, malli cheppandi."
+  },
+  "noiseTip": {
+    "hi": "Phone ko munh ke paas rakhiye.",
+    "kn": "Phone nimma bayi hattira idi.",
+    "te": "Phone ni noru daggara pettandi."
+  },
+  "switchLang": {
+    "hi": "Kya hum Hindi mein baat karein?",
+    "kn": "Naavu Kannada alli mathadona?",
+    "te": "Manam Telugu lo matladudama?"
+  },
+  "menu": {
+    "hi": "Yojanaayein: PM-KISAN, old-age pension, widow pension, scholarship, LPG subsidy. Koi ek boliye.",
+    "kn": "Yojanegalu: PM-KISAN, old-age pension, widow pension, scholarship, LPG subsidy. Ondu heli.",
+    "te": "Pathakalu: PM-KISAN, old-age pension, widow pension, scholarship, LPG subsidy. Okati cheppandi."
+  },
+  "handoff": {
+    "hi": "Helpline se jod rahe hain.",
+    "kn": "Helpline jothe samparka maduttiddeve.",
+    "te": "Helpline tho kalupu tunnam."
+  },
+  "yesNoRetry": {
+    "hi": "Haan ya nahi boliye.",
+    "kn": "Houdu athava illa heli.",
+    "te": "Avunu leda kaadu cheppandi."
+  },
+  "newDigit": {
+    "hi": "Ab sahi ank boliye.",
+    "kn": "Eega sari anka heli.",
+    "te": "Ippudu sari anka cheppandi."
+  },
+  "needDigits": {
+    "hi": "Poore {n} ank boliye.",
+    "kn": "Poorna {n} anka heli.",
+    "te": "Poorti {n} anka cheppandi."
+  },
+  "demoNotice": {
+    "hi": "Yeh demo jankari hai, asli nahi.",
+    "kn": "Idu demo mahiti, nijavalla.",
+    "te": "Idi demo samacharam, nijam kaadu."
+  }
+}

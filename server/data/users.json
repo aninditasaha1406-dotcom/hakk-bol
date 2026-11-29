@@ -1,0 +1,37 @@
+[
+  {
+    "phone": "9876500001",
+    "name": "Ramesh",
+    "scheme": "pm_kisan",
+    "status": "paid",
+    "days": 6
+  },
+  {
+    "phone": "9876500002",
+    "name": "Sunita",
+    "scheme": "pm_kisan",
+    "status": "processing",
+    "days": 0
+  },
+  {
+    "phone": "9876500003",
+    "name": "Mohan",
+    "scheme": "pm_kisan",
+    "status": "returned_ekyc",
+    "days": 12
+  },
+  {
+    "phone": "9876500004",
+    "name": "Lakshmi",
+    "scheme": "pm_kisan",
+    "status": "returned_seeding",
+    "days": 9
+  },
+  {
+    "phone": "9876500005",
+    "name": "Basavaraj",
+    "scheme": "pm_kisan",
+    "status": "returned_mismatch",
+    "days": 15
+  }
+]
