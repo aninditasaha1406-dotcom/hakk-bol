@@ -83,6 +83,20 @@ Before every result the assistant says "This is demo information, not real" (in 
 
 ---
 
+## Run with Docker (one command)
+
+If you have Docker installed, this starts the web app with no Node.js and no secret keys:
+
+```powershell
+docker compose up --build
+```
+
+Then open **http://localhost:8080** in Edge or Chrome (the microphone works on localhost). Stop it with `Ctrl + C`.
+
+If port 8080 is already used on your computer, choose another (PowerShell): `$env:HAKK_PORT=8081; docker compose up --build`, then open http://localhost:8081.
+
+---
+
 # 2. Put the web app online (a public link to submit)
 
 The web app is a static site, so it can be hosted free in a few minutes. It must be on **HTTPS** for the microphone to work, and these hosts provide that.
