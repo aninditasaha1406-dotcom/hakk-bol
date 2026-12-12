@@ -57,10 +57,12 @@ export function createRenderer({ native, voices }) {
     const digits = DTMF_DIGITS[state] || 0;
     const g = vr.gather({
       input: digits ? "speech dtmf" : "speech",
-      action: "/voice/turn",
+      action: (process.env.PUBLIC_URL || "").replace(/\/$/, "") + "/voice/turn",
       method: "POST",
       timeout: 5,
       speechTimeout: "auto",
+      speechModel: "phone_call",
+      enhanced: true,
       language: LANG_BY_CODE[l].twilioStt,
       actionOnEmptyResult: true,
       hints: hintsFor(state, l),

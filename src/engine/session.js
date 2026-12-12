@@ -20,6 +20,7 @@ import { LANG_CODES, LANG_BY_CODE } from "./languages.js";
 import { demoUserFor } from "./demo.js";
 
 export const CONFIDENCE_MIN = 0.6;
+const YESNO_STEPS = new Set(["scheme", "phoneConfirm", "otpConfirm", "askAddress", "askCallback", "switchConfirm"]);
 export const MAX_FAILS = 3; // consecutive failures on one step before human handoff
 export const MAX_OTP_TRIES = 3; // first try + two retries
 
@@ -222,7 +223,12 @@ export function createSession({ prompts, mock, native = null }) {
     if (norm && isHandoffRequest(norm)) return handoff("User asked for a person");
 
     // Silence, empty or low-confidence audio never gets interpreted. We ask again.
-    if (silence || !norm || confidence < CONFIDENCE_MIN) return fail("noise");
+    // Phone recognisers often report confidence 0 for a short "yes" or "no" even when it was heard right.
+    // On a yes/no question a short, clear yes or no is accepted when the confidence is 0 (not provided) or at least 0.4.
+    // Clearly poor audio (between 0 and 0.4) is still asked again. The answer is read back at the next step anyway.
+    const clearYesNo =
+      YESNO_STEPS.has(S.state) && (confidence === 0 || confidence >= 0.4) && tokenize(norm).length <= 3 && yesNo(text) !== null;
+    if (silence || !norm || (confidence < CONFIDENCE_MIN && !clearYesNo)) return fail("noise");
 
     const sw = voteLanguage(text);
     if (sw) return sw;

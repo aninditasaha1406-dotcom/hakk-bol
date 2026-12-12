@@ -17,7 +17,7 @@ export function loadConfig(env = process.env) {
     port: Number(env.PORT || 3000),
     // The public HTTPS address Twilio calls, e.g. https://abcd.ngrok-free.app (no trailing slash).
     // Needed to verify Twilio's request signatures.
-    publicUrl: (env.PUBLIC_URL || "").replace(/\/$/, ""),
+    publicUrl: (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || "").replace(/\/$/, ""),
 
     twilio: {
       accountSid: env.TWILIO_ACCOUNT_SID || "",
