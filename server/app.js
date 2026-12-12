@@ -1,12 +1,21 @@
+import crypto from "node:crypto";
 import express from "express";
 import twilio from "twilio";
 import { createSession } from "../src/engine/session.js";
-import { explainAuthFailure } from "./authdebug.js";
 import { createRenderer, YESNO_STATES } from "./twiml.js";
 import { LANGUAGES, LANG_CODES } from "../src/engine/languages.js";
 
 const LANGS = LANG_CODES;
 const mask = (p) => (p ? `…${String(p).slice(-4)}` : "-"); // never log full phone numbers
+
+// Secret key carried in the webhook address (?k=...). Works even when Twilio sends no signature.
+const WEBHOOK_KEY = process.env.WEBHOOK_KEY || "";
+const keyOk = (given) => {
+  if (!WEBHOOK_KEY || typeof given !== "string") return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(WEBHOOK_KEY);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
 
 export function createApp({ config, prompts, native, mock, payment, otp, store, log = console }) {
   const app = express();
@@ -20,24 +29,27 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
   const calls = new Map(); // CallSid -> call state. In memory: use Redis if you run more than one server.
 
   // ---------- security: only Twilio may call these routes ----------
+  // A request passes if (1) validation is skipped for local tests, (2) it carries the secret key, or
+  // (3) it has a valid Twilio signature.
 
   function twilioAuth(req, res, next) {
     if (config.twilio.skipValidation) return next();
+    if (keyOk(req.query.k)) return next();
     if (!config.twilio.authToken) {
-      return res.status(503).type("text/plain").send("Server not configured: set TWILIO_AUTH_TOKEN (or SKIP_TWILIO_VALIDATION=true for local tests only).");
+      return res.status(503).type("text/plain").send("Server not configured: set TWILIO_AUTH_TOKEN or WEBHOOK_KEY (or SKIP_TWILIO_VALIDATION=true for local tests only).");
     }
     const proto = req.get("x-forwarded-proto") || req.protocol;
     const base = config.publicUrl || `${proto}://${req.get("host")}`;
     const ok = twilio.validateRequest(config.twilio.authToken, req.get("X-Twilio-Signature") || "", base + req.originalUrl, req.body || {});
     if (!ok) {
-      log.error(`[auth] Twilio signature check failed for ${base + req.originalUrl} (token length ${config.twilio.authToken.length}, ends ${config.twilio.authToken.slice(-2)}; call is from account ${String(req.body?.AccountSid).slice(0, 6)}...${String(req.body?.AccountSid).slice(-4)}, server has ${config.twilio.accountSid.slice(0, 6)}...${config.twilio.accountSid.slice(-4)}). Check that TWILIO_AUTH_TOKEN is the Auth Token of the account that owns the number, and that PUBLIC_URL matches the address Twilio calls.`);
-      explainAuthFailure({ token: config.twilio.authToken, url: base + req.originalUrl, signature: req.get("X-Twilio-Signature") || "", body: req.body || {}, headers: req.headers, log });
-      return res.status(403).type("text/plain").send("Invalid Twilio signature");
+      log.error(`[auth] rejected ${req.path}: no valid Twilio signature and no valid webhook key`);
+      return res.status(403).type("text/plain").send("Forbidden");
     }
     next();
   }
 
   const sendXml = (res, vr) => res.type("text/xml").send(vr.toString());
+  const keyParam = WEBHOOK_KEY ? { k: WEBHOOK_KEY } : {};
 
   // ---------- per-call state ----------
 
@@ -127,8 +139,8 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
           lines: result.lines,
           helplineNumber: config.helplineNumber,
           callerId: config.twilio.phoneNumber || undefined,
-          whisperUrl: `/voice/whisper?${new URLSearchParams({ t: summary })}`,
-          afterDialUrl: `/voice/after-dial?lang=${lang}`,
+          whisperUrl: `/voice/whisper?${new URLSearchParams({ t: summary, ...keyParam })}`,
+          afterDialUrl: `/voice/after-dial?${new URLSearchParams({ lang, ...keyParam })}`,
         })
       );
     }
@@ -211,6 +223,7 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
     }
 
     const input = inputFromTwilio(req.body, before.state);
+    console.log("HEARD state=" + before.state + " speech=[" + (req.body.SpeechResult || "") + "] conf=" + (req.body.Confidence || "") + " digits=[" + (req.body.Digits || "") + "]");
     const result = call.session.handle({ ...input, recLang: before.lang || "hi" });
     maybeLookup(call);
     return finish(res, call, result);

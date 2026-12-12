@@ -34,7 +34,14 @@ const YESNO_HINTS = {
   pa: "ਹਾਂ, ਨਹੀਂ, ਠੀਕ, ਗਲਤ",
 };
 
-export function createRenderer({ native, voices, baseUrl = "" }) {
+// The next-step address Twilio calls after the caller speaks or presses a key.
+// It carries the secret webhook key when one is set.
+const turnUrl = () => {
+  const base = (process.env.PUBLIC_URL || "").replace(/\/$/, "") + "/voice/turn";
+  return process.env.WEBHOOK_KEY ? base + "?k=" + encodeURIComponent(process.env.WEBHOOK_KEY) : base;
+};
+
+export function createRenderer({ native, voices }) {
   const render = createTextRenderer(native);
   const code = (l) => (LANG_BY_CODE[l] ? l : "hi");
 
@@ -57,7 +64,7 @@ export function createRenderer({ native, voices, baseUrl = "" }) {
     const digits = DTMF_DIGITS[state] || 0;
     const g = vr.gather({
       input: digits ? "speech dtmf" : "speech",
-      action: (process.env.PUBLIC_URL || "").replace(/\/$/, "") + "/voice/turn",
+      action: turnUrl(),
       method: "POST",
       timeout: 5,
       speechTimeout: "auto",
