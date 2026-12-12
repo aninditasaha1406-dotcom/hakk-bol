@@ -29,7 +29,7 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
     const base = config.publicUrl || `${proto}://${req.get("host")}`;
     const ok = twilio.validateRequest(config.twilio.authToken, req.get("X-Twilio-Signature") || "", base + req.originalUrl, req.body || {});
     if (!ok) {
-      log.error(`[auth] Twilio signature check failed for ${base + req.originalUrl}. Check that TWILIO_AUTH_TOKEN is the Auth Token of the account that owns the number, and that PUBLIC_URL matches the address Twilio calls.`);
+      log.error(`[auth] Twilio signature check failed for ${base + req.originalUrl} (token length ${config.twilio.authToken.length}, ends ${config.twilio.authToken.slice(-2)}; call is from account ${String(req.body?.AccountSid).slice(0, 6)}...${String(req.body?.AccountSid).slice(-4)}, server has ${config.twilio.accountSid.slice(0, 6)}...${config.twilio.accountSid.slice(-4)}). Check that TWILIO_AUTH_TOKEN is the Auth Token of the account that owns the number, and that PUBLIC_URL matches the address Twilio calls.`);
       return res.status(403).type("text/plain").send("Invalid Twilio signature");
     }
     next();

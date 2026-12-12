@@ -34,7 +34,7 @@ const YESNO_HINTS = {
   pa: "ਹਾਂ, ਨਹੀਂ, ਠੀਕ, ਗਲਤ",
 };
 
-export function createRenderer({ native, voices }) {
+export function createRenderer({ native, voices, baseUrl = "" }) {
   const render = createTextRenderer(native);
   const code = (l) => (LANG_BY_CODE[l] ? l : "hi");
 
