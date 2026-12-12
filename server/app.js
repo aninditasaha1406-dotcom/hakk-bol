@@ -9,6 +9,7 @@ const mask = (p) => (p ? `…${String(p).slice(-4)}` : "-"); // never log full p
 
 export function createApp({ config, prompts, native, mock, payment, otp, store, log = console }) {
   const app = express();
+  app.use((req, _res, next) => { console.log("[req]", req.method, req.path); next(); });
   app.use(express.urlencoded({ extended: false }));
   const renderer = createRenderer({ native, voices: config.voices });
   // Keypad language menu: each language keeps its own fixed key (1 Hindi, 2 English, 3 Kannada ...).
