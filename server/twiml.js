@@ -62,17 +62,21 @@ export function createRenderer({ native, voices }) {
     const l = code(lang);
     const vr = new VoiceResponse();
     const digits = DTMF_DIGITS[state] || 0;
+    // Speech settings can be changed from the server's environment variables, with no code edit:
+    // SPEECH_MODEL (e.g. phone_call, googlev2_telephony), SPEECH_ENHANCED=true (only with phone_call),
+    // SPEECH_TIMEOUT (seconds, default auto), STT_LANG_EN (e.g. en-IN or en-US), SPEECH_HINTS=off (no hint words).
+    const sttLang = (l === "en" && process.env.STT_LANG_EN) || LANG_BY_CODE[l].twilioStt;
     const g = vr.gather({
       input: digits ? "speech dtmf" : "speech",
       action: turnUrl(),
       method: "POST",
       timeout: 5,
-      speechTimeout: "auto",
-      speechModel: "phone_call",
-      enhanced: true,
-      language: LANG_BY_CODE[l].twilioStt,
+      speechTimeout: process.env.SPEECH_TIMEOUT || "auto",
+      ...(process.env.SPEECH_MODEL ? { speechModel: process.env.SPEECH_MODEL } : {}),
+      ...(process.env.SPEECH_ENHANCED === "true" ? { enhanced: true } : {}),
+      language: sttLang,
       actionOnEmptyResult: true,
-      hints: hintsFor(state, l),
+      ...(process.env.SPEECH_HINTS === "off" ? {} : { hints: hintsFor(state, l) }),
       ...(digits ? { numDigits: digits } : {}),
     });
     for (const line of [...lines, ...extraLines]) say(g, line);
