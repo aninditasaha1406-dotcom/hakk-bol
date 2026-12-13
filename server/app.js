@@ -50,6 +50,8 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
 
   const sendXml = (res, vr) => res.type("text/xml").send(vr.toString());
   const keyParam = WEBHOOK_KEY ? { k: WEBHOOK_KEY } : {};
+  // Twilio needs full web addresses for follow-up steps, not relative ones.
+  const baseUrl = () => (config.publicUrl || process.env.PUBLIC_URL || "").replace(/\/$/, "");
 
   // ---------- per-call state ----------
 
@@ -139,8 +141,8 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
           lines: result.lines,
           helplineNumber: config.helplineNumber,
           callerId: config.twilio.phoneNumber || undefined,
-          whisperUrl: `/voice/whisper?${new URLSearchParams({ t: summary, ...keyParam })}`,
-          afterDialUrl: `/voice/after-dial?${new URLSearchParams({ lang, ...keyParam })}`,
+          whisperUrl: `${baseUrl()}/voice/whisper?${new URLSearchParams({ t: summary, ...keyParam })}`,
+          afterDialUrl: `${baseUrl()}/voice/after-dial?${new URLSearchParams({ lang, ...keyParam })}`,
         })
       );
     }
@@ -227,6 +229,43 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
     const result = call.session.handle({ ...input, recLang: before.lang || "hi" });
     maybeLookup(call);
     return finish(res, call, result);
+  });
+
+  // Speech test: the phone reads back what Twilio heard, so you can tune settings without looking at logs.
+  // Settings come from the address: ?lang=en-IN&model=phone_call&enhanced=true&st=auto
+  app.post("/voice/speechtest", twilioAuth, (req, res) => {
+    const q = req.query;
+    const n = parseInt(q.n || "0", 10) || 0;
+    const vr = new twilio.twiml.VoiceResponse();
+    const say = (t) => vr.say({ language: "en-IN" }, t);
+    if (n > 0) {
+      const speech = (req.body.SpeechResult || "").trim();
+      const conf = parseFloat(req.body.Confidence);
+      console.log(`SPEECHTEST n=${n} lang=${q.lang || "en-IN"} model=${q.model || "default"} speech=[${speech}] conf=${req.body.Confidence || ""}`);
+      if (speech) say(`I heard: ${speech}. Confidence ${Number.isFinite(conf) ? Math.round(conf * 100) : "unknown"} percent.`);
+      else say("I heard nothing.");
+    }
+    if (n >= 5) {
+      say("Test finished. Goodbye.");
+      vr.hangup();
+      return sendXml(res, vr);
+    }
+    const next = new URLSearchParams({ ...keyParam });
+    for (const f of ["lang", "model", "enhanced", "st"]) if (q[f]) next.set(f, String(q[f]));
+    next.set("n", String(n + 1));
+    const g = vr.gather({
+      input: "speech",
+      action: `${baseUrl()}/voice/speechtest?${next}`,
+      method: "POST",
+      timeout: 5,
+      speechTimeout: q.st || "auto",
+      language: q.lang || "en-IN",
+      actionOnEmptyResult: true,
+      ...(q.model ? { speechModel: q.model } : {}),
+      ...(q.enhanced === "true" ? { enhanced: true } : {}),
+    });
+    g.say({ language: "en-IN" }, n === 0 ? "Speech test. Say a short sentence after I finish." : "Say something else.");
+    return sendXml(res, vr);
   });
 
   // Plays a private spoken summary to the agent before the caller is connected.
