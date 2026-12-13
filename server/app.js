@@ -19,6 +19,7 @@ const keyOk = (given) => {
 
 export function createApp({ config, prompts, native, mock, payment, otp, store, log = console }) {
   const app = express();
+  app.get("/", (_req, res) => res.redirect("https://hakk-bol.vercel.app"));
   app.use((req, _res, next) => { console.log("[req]", req.method, req.path); next(); });
   app.use(express.urlencoded({ extended: false }));
   const renderer = createRenderer({ native, voices: config.voices });
