@@ -164,6 +164,12 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
     return languageMenu(res);
   }
 
+  // Twilio gives short words and digit strings a low confidence score even when they are right.
+  // So for digit questions and yes/no questions we trust the words: the caller is asked to confirm the
+  // number and the code afterwards, so a wrong hearing is caught there.
+  const DIGIT_COUNT = { phone: 10, otp: 4, fixDigit: 1 };
+  const YESNO_CONF_FLOOR = Number(process.env.YESNO_CONF_FLOOR || 0.8);
+
   function inputFromTwilio(body, state) {
     const speech = (body.SpeechResult || "").trim();
     const digits = (body.Digits || "").trim();
@@ -173,7 +179,14 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
     }
     if (!speech) return { silence: true };
     const c = parseFloat(body.Confidence);
-    return { text: speech, confidence: Number.isFinite(c) ? c : 0.9 };
+    const conf = Number.isFinite(c) ? c : 0.9;
+    // Spoken digits ("860435 3062"): keep only the digits, and accept them when the count is right.
+    if (DIGIT_COUNT[state]) {
+      const d = speech.replace(/\D/g, "");
+      if (d.length === DIGIT_COUNT[state]) return { text: d, confidence: 1 };
+    }
+    if (YESNO_STATES.has(state)) return { text: speech, confidence: Math.max(conf, YESNO_CONF_FLOOR) };
+    return { text: speech, confidence: conf };
   }
 
   // ---------- routes ----------
