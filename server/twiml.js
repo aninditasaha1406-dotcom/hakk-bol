@@ -77,7 +77,7 @@ export function createRenderer({ native, voices }) {
       input: digits ? "speech dtmf" : "speech",
       action: turnUrl(),
       method: "POST",
-      timeout: 5,
+      timeout: Number(process.env.SPEECH_WAIT || 7),
       speechTimeout: process.env.SPEECH_TIMEOUT || "auto",
       ...(process.env.SPEECH_MODEL ? { speechModel: process.env.SPEECH_MODEL } : {}),
       ...(process.env.SPEECH_ENHANCED === "true" ? { enhanced: true } : {}),

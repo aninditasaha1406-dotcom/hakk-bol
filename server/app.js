@@ -185,6 +185,10 @@ export function createApp({ config, prompts, native, mock, payment, otp, store, 
       const d = speech.replace(/\D/g, "");
       if (d.length === DIGIT_COUNT[state]) return { text: d, confidence: 1 };
     }
+    // At the scheme question, a sentence that names the scheme ("I am talking about PM Kisan") means yes.
+    if (state === "scheme" && /(किसान|kisan|ಕಿಸಾನ್|కిసాన్|কিসান|કિસાન|കിസാൻ)/i.test(speech) && !/(नहीं|नही|\bno\b|\bnot\b|मत|ಇಲ್ಲ|కాదు|না|ના|ഇല്ല)/i.test(speech)) {
+      return { text: "yes", confidence: 1 };
+    }
     if (YESNO_STATES.has(state)) return { text: speech, confidence: Math.max(conf, YESNO_CONF_FLOOR) };
     return { text: speech, confidence: conf };
   }
