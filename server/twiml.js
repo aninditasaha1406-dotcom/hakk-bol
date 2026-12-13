@@ -23,7 +23,7 @@ export const YESNO_STATES = new Set(["scheme", "phoneConfirm", "otpConfirm", "as
 // Words the speech recogniser should expect on yes/no questions (improves accuracy on a phone line).
 const YESNO_HINTS = {
   hi: "हाँ, नहीं, सही, गलत",
-  en: "yes, no, correct, wrong",
+  en: "yes, yeah, yes please, no, nope, correct, right, wrong",
   kn: "ಹೌದು, ಇಲ್ಲ, ಸರಿ, ತಪ್ಪು",
   te: "అవును, కాదు, సరే, తప్పు",
   ta: "ஆம், இல்லை, சரி, தவறு",
@@ -32,6 +32,12 @@ const YESNO_HINTS = {
   gu: "હા, ના, સાચું, ખોટું",
   ml: "അതെ, ഇല്ല, ശരി, തെറ്റ്",
   pa: "ਹਾਂ, ਨਹੀਂ, ਠੀਕ, ਗਲਤ",
+};
+
+// Number words for questions that expect digits (helps the recogniser on a phone line).
+const DIGIT_HINTS = {
+  en: "zero, one, two, three, four, five, six, seven, eight, nine",
+  hi: "शून्य, एक, दो, तीन, चार, पांच, छह, सात, आठ, नौ",
 };
 
 // The next-step address Twilio calls after the caller speaks or presses a key.
@@ -53,6 +59,7 @@ export function createRenderer({ native, voices }) {
 
   function hintsFor(state, lang) {
     if (YESNO_STATES.has(state)) return YESNO_HINTS[lang] || "";
+    if (state === "phone" || state === "otp" || state === "fixDigit") return DIGIT_HINTS[lang] || "";
     if (state === "greeting" || state === "schemeMenu") return Object.values(native.labels[lang] || {}).join(", ");
     return "";
   }
